@@ -1,0 +1,469 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Encoding & language ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage[spanish,es-noquoting,es-nodecimaldot]{babel}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+
+% --- Layout ---
+\usepackage[margin=2.5cm,headheight=28pt]{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{parskip}
+\usepackage{setspace}
+
+% --- Math, colors, graphics, code, tables ---
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage[colorlinks=true,linkcolor=ucmblue,urlcolor=ucmblue,citecolor=ucmblue]{hyperref}
+
+% --- Colors ---
+\definecolor{ucmblue}{HTML}{1B5FA8}
+\definecolor{codebg}{HTML}{F5F5F5}
+\definecolor{codekw}{HTML}{1B7A3D}
+\definecolor{codestr}{HTML}{A31515}
+\definecolor{codecom}{HTML}{7F7F7F}
+\definecolor{codenum}{HTML}{1B5FA8}
+
+% --- Header / footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ucmblue}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\color{ucmblue}\bfseries Javier Martín Fuentes}
+\fancyhead[R]{\color{ucmblue}\bfseries UCM -- GIDIA -- Optimización}
+\fancyfoot[C]{\thepage}
+
+% --- Section styling ---
+\titleformat{\section}{\color{ucmblue}\Large\bfseries}{\thesection}{0.7em}{}
+\titlespacing*{\section}{0pt}{18pt}{10pt}
+\titleformat{\subsection}{\color{ucmblue!80!black}\large\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\subsection}{0pt}{14pt}{8pt}
+\titleformat{\subsubsection}{\bfseries\itshape}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\subsubsection}{0pt}{10pt}{6pt}
+
+% --- Code listing style ---
+\lstdefinestyle{pystyle}{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{codekw}\bfseries,
+    commentstyle=\color{codecom}\itshape,
+    stringstyle=\color{codestr},
+    numberstyle=\color{codenum},
+    breaklines=true,
+    columns=fullflexible,
+    frame=single,
+    rulecolor=\color{black!15},
+    framesep=6pt,
+    xleftmargin=6pt,
+    xrightmargin=6pt,
+    language=Python,
+    showstringspaces=false,
+    tabsize=4,
+}
+\lstset{style=pystyle}
+\renewcommand{\lstlistingname}{Código}
+
+\title{}
+\author{}
+\date{}
+
+\begin{document}
+
+% ============================================================
+% Cover page
+% ============================================================
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\large UNIVERSIDAD COMPLUTENSE DE MADRID\par}
+\vspace{0.2cm}
+{\large GIDIA\par}
+\vspace{0.1cm}
+{\large Asignatura: Optimización\par}
+\vspace{2.5cm}
+{\color{ucmblue}\rule{0.9\linewidth}{1pt}\par}
+\vspace{0.6cm}
+{\color{ucmblue}\Huge\bfseries Resolución de Problemas de Programación Lineal mediante los Métodos Símplex, Dos Fases y Símplex-Dual\par}
+\vspace{0.6cm}
+{\Large Entrega 2\par}
+\vspace{0.6cm}
+{\color{ucmblue}\rule{0.9\linewidth}{1pt}\par}
+\vfill
+{\large\bfseries Javier Martín Fuentes\par}
+\vspace{0.3cm}
+{\large Curso académico 2023--2024\par}
+\vspace{1.5cm}
+\end{titlepage}
+
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+En este trabajo se formulan y resuelven siete problemas de programación lineal mediante el algoritmo del símplex, el método de las dos fases y el algoritmo símplex-dual, implementados en Python con la librería \texttt{PuLP}. Además de calcular la solución óptima de cada problema, se lleva a cabo un análisis post-óptimo de un problema de producción: identificación de recursos escasos y libres, viabilidad económica de ampliar la disponibilidad de recursos, incorporación de una nueva variable de decisión y estudio de la sensibilidad de la solución ante un cambio en un coeficiente de la función objetivo.
+
+\clearpage
+\tableofcontents
+\clearpage
+
+% ============================================================
+\section{Introducción}
+
+La programación lineal (PL) es una técnica de optimización que permite determinar la mejor solución posible --máxima o mínima-- de una función objetivo lineal sujeta a un conjunto de restricciones, también lineales, sobre las variables de decisión. En este trabajo se resuelven distintos problemas de PL continua empleando tres procedimientos clásicos: el \textbf{algoritmo del símplex}, el \textbf{método de las dos fases} (para problemas sin un origen factible evidente) y el \textbf{algoritmo símplex-dual} (para problemas en los que resulta más natural partir de una solución dual factible). Adicionalmente, se aborda un problema de asignación de recursos sobre el que se realiza un análisis de sensibilidad post-óptimo.
+
+Todos los problemas se han modelado y resuelto de forma computacional con la librería de Python \texttt{PuLP}, que actúa como interfaz de modelado sobre el solver \texttt{CBC}. El código detallado, con la interpretación paso a paso de cada problema, se encuentra en el \emph{notebook} adjunto (\texttt{notebooks/entrega-2-programacion-lineal.ipynb}); en esta memoria se recoge el planteamiento general, los resultados obtenidos y su interpretación.
+
+\section{Metodología}
+
+Para cada problema se sigue un procedimiento común, esquematizado en el Código~\ref{lst:codigo-general}: se define el problema (indicando si se trata de una minimización o una maximización), se declaran las variables de decisión con su condición de no negatividad, se especifican la función objetivo y las restricciones, y finalmente se resuelve el modelo. El estado devuelto por el solver se traduce a una etiqueta legible (óptima, infactible, no acotada, etc.) y, si la solución es óptima, se muestran el valor de cada variable de decisión y el valor de la función objetivo.
+
+\begin{lstlisting}[caption={Estructura general del código empleado para cada problema.}, label={lst:codigo-general}]
+from pulp import *
+
+P = LpProblem("PROBLEMA_N", LpMinimize) # LpMaximize en el caso de maximizar
+
+# --- Variables ---
+
+x1 = LpVariable("x1", lowBound = 0)
+#...
+xn = LpVariable("xn", lowBound = 0)
+
+# --- Funcion objetivo ---
+
+P += # funcion objetivo aqui
+
+# --- Restricciones ---
+
+P += # Tantas restricciones como haga falta
+
+# Comprobamos que el problema se haya definido correctamente
+print(P)
+
+# --- RESOLUCION PROBLEMA ---
+
+status = P.solve()
+
+# Mapeo de los estados de solucion
+statusMap = {
+    1: "OPTIMA",
+    0: "NO RESUELTO",
+    -1: "INFACTIBLE",
+    -2: "NO ACOTADA",
+    -3: "INDEFINIDO"
+}
+
+# Mostramos el tipo de solucion
+print(f"Tipo de solucion: {statusMap[status]}\n")
+
+# Mostramos los valores de las variables de decision y el valor de la
+# funcion objetivo si la solucion es optima
+if status == 1:
+
+    print("Valor de las variables de decision:\n")
+
+    for var in P.variables():
+        print(f"{var.name} = {var.varValue}")
+
+    print("\nValor de la funcion objetivo:\n")
+    print(f"z = {value(P.objective)}")
+\end{lstlisting}
+
+\section{Resultados}
+
+\subsection{Resolución mediante el algoritmo del símplex}
+
+\subsubsection{Problema 1}
+
+\noindent
+\begin{minipage}[c]{0.46\textwidth}
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 2.75 \\
+$x_2$ & 0.5 \\
+\midrule
+$z$ & $-7.5$ \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Solución óptima, problema 1.}
+\label{tab:ej1a}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/ej1A.png}
+\captionof{figure}{Región factible del problema 1.}
+\label{fig:ej1a}
+\end{minipage}
+
+\bigskip
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:ej1a}, Figura~\ref{fig:ej1a}).
+
+\subsubsection{Problema 2}
+
+\noindent
+\begin{minipage}[c]{0.46\textwidth}
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 27.0 \\
+$x_2$ & 11.5 \\
+\midrule
+$z$ & 111.5 \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Solución óptima, problema 2.}
+\label{tab:ej1b}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/ej1B.png}
+\captionof{figure}{Región factible del problema 2.}
+\label{fig:ej1b}
+\end{minipage}
+
+\bigskip
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:ej1b}, Figura~\ref{fig:ej1b}).
+
+\clearpage
+\subsubsection{Problema 3}
+
+\noindent
+\begin{minipage}[c]{0.46\textwidth}
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 0.3 \\
+$x_2$ & 0.0 \\
+\midrule
+$z$ & 1.5 \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Solución óptima, problema 3.}
+\label{tab:ej1c}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/ej1C.png}
+\captionof{figure}{Región factible del problema 3.}
+\label{fig:ej1c}
+\end{minipage}
+
+\bigskip
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:ej1c}, Figura~\ref{fig:ej1c}).
+
+\subsection{Resolución mediante el método de las dos fases}
+
+\subsubsection{Problema 1}
+
+\noindent
+\begin{minipage}[c]{0.46\textwidth}
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 3.0 \\
+$x_2$ & 1.5 \\
+\midrule
+$z$ & 12.0 \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Solución óptima, problema 1.}
+\label{tab:ej2a}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/ej2A.png}
+\captionof{figure}{Región factible del problema 1.}
+\label{fig:ej2a}
+\end{minipage}
+
+\bigskip
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:ej2a}, Figura~\ref{fig:ej2a}).
+
+\clearpage
+\subsubsection{Problema 2}
+
+\noindent
+\begin{minipage}[c]{0.46\textwidth}
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 1.0 \\
+$x_2$ & 3.0 \\
+\midrule
+$z$ & 14.0 \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Solución óptima, problema 2.}
+\label{tab:ej2b}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/ej2B.png}
+\captionof{figure}{Región factible del problema 2.}
+\label{fig:ej2b}
+\end{minipage}
+
+\bigskip
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:ej2b}, Figura~\ref{fig:ej2b}).
+
+\subsection{Análisis post-óptimo de un problema de producción}
+
+Se estudia a continuación un problema de asignación de recursos sujeto a dos restricciones (recurso 1 y recurso 2), sobre el que se realiza un análisis de sensibilidad tras obtener la solución óptima inicial.
+
+\subsubsection{Solución óptima}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 5.0 \\
+$x_2$ & 0.0 \\
+$x_3$ & 0.0 \\
+\midrule
+$z$ & 15.0 \\
+\bottomrule
+\end{tabular}
+\caption{Solución óptima del problema de producción.}
+\label{tab:ej3a}
+\end{table}
+
+La solución óptima (Tabla~\ref{tab:ej3a}) consiste en producir únicamente el primer producto.
+
+\subsubsection{Recursos escasos y recursos libres}
+
+Sustituyendo los valores de las variables de decisión en las restricciones de ambos recursos se obtiene:
+\[
+\begin{array}{rl}
+    \text{Restricción recurso 1:} &\quad 10 \leq 10 \\
+    \text{Restricción recurso 2:} &\quad -10 \leq 5
+\end{array}
+\]
+
+Los productos se ajustan exactamente a la restricción impuesta por el recurso número 1: se consume por completo la cantidad disponible, por lo que este recurso es \textbf{escaso}. La restricción del segundo recurso, en cambio, se satisface sin acercarse a su cota superior, por lo que se trata de un recurso \textbf{libre}.
+
+\subsubsection{Viabilidad económica de ampliar los recursos}
+
+Se plantea la posibilidad de comprar 5 unidades adicionales del recurso 1 y 3 del recurso 2, con unos costes de 1 y 2~\texteuro\ por unidad respectivamente. Para evaluar si esta decisión es rentable, se modifican la función objetivo y las restricciones de forma que incorporen estos costes (manteniendo las restricciones de no negatividad):
+
+\[
+P \left\{
+\begin{array}{l}
+    \max\; 3x_1 + 2x_2 - 2x_3 - 1\cdot 5 - 2 \cdot 3 \\[4pt]
+    \text{s.a.}\;\; 2x_1 + 2x_2 + x_3 \leq 15 \\
+    \phantom{\text{s.a.}\;\;} -2x_1 + x_2 - 2x_3 \leq 8
+\end{array}
+\right.
+\]
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 7.5 \\
+$x_2$ & 0.0 \\
+$x_3$ & 0.0 \\
+\midrule
+$z$ & 11.5 \\
+\bottomrule
+\end{tabular}
+\caption{Solución óptima tras incorporar el coste de los recursos adicionales.}
+\label{tab:ej3c}
+\end{table}
+
+Como se observa en la Tabla~\ref{tab:ej3c}, el valor de la función objetivo (11.5) es inferior al de la solución original (15.0) una vez descontado el coste de la compra. En términos económicos, por tanto, \textbf{no conviene} adquirir estas unidades adicionales, ya que el beneficio marginal que aportan no compensa su coste.
+
+\subsubsection{Incorporación de una nueva variable de decisión}
+
+La compra del recurso 1 modifica el modelo original, incorporando una nueva variable de decisión y su restricción asociada.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 7.5 \\
+$x_2$ & 0.0 \\
+$x_3$ & 0.0 \\
+$x_4$ & 5.0 \\
+\midrule
+$z$ & 17.5 \\
+\bottomrule
+\end{tabular}
+\caption{Nueva solución óptima al incorporar la variable $x_4$.}
+\label{tab:ej3d}
+\end{table}
+
+La nueva solución óptima (Tabla~\ref{tab:ej3d}) mejora el valor de la función objetivo respecto al problema original, dado que la variable adicional $x_4$ permite aprovechar la compra del recurso 1 sin incurrir en el coste conjunto considerado en el apartado anterior.
+
+\subsubsection{Sensibilidad del coeficiente objetivo de \texorpdfstring{$x_2$}{x2}}
+
+Por último, se analiza cómo afectaría a la solución del problema original que el coeficiente de $x_2$ en la función objetivo pasara a valer 1.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 5.0 \\
+$x_2$ & 0.0 \\
+$x_3$ & 0.0 \\
+\midrule
+$z$ & 15.0 \\
+\bottomrule
+\end{tabular}
+\caption{Solución óptima tras modificar el coeficiente objetivo de $x_2$.}
+\label{tab:ej3e}
+\end{table}
+
+Como recoge la Tabla~\ref{tab:ej3e}, tanto el valor de las variables de decisión como el de la función objetivo permanecen inalterados: la solución óptima ya asignaba un valor nulo a $x_2$, por lo que un cambio en su coeficiente objetivo no tiene ningún efecto sobre el resultado.
+
+\subsection{Resolución mediante el algoritmo símplex-dual}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 4.4285714 \\
+$x_2$ & 0.85714286 \\
+$x_3$ & 0.0 \\
+\midrule
+$z$ & 9.71428566 \\
+\bottomrule
+\end{tabular}
+\caption{Solución óptima obtenida mediante el algoritmo símplex-dual.}
+\label{tab:ej4}
+\end{table}
+
+El problema se resuelve con el algoritmo símplex-dual, alcanzando la solución óptima recogida en la Tabla~\ref{tab:ej4}.
+
+\section{Conclusiones}
+
+Los siete problemas planteados se resolvieron hasta la optimalidad empleando, en cada caso, el algoritmo más adecuado a su estructura: el símplex cuando se dispone de un origen factible inmediato, las dos fases cuando este no es evidente, y el símplex-dual cuando resulta más natural partir de una solución dual factible. El uso de \texttt{PuLP} permitió resolver de forma sistemática y sin errores problemas que, empleando el método gráfico, únicamente serían abordables para dos variables de decisión.
+
+El análisis post-óptimo del problema de producción mostró que el recurso 1 constituye la restricción activa que determina la rentabilidad del sistema, mientras que el recurso 2 dispone de holgura. Se comprobó, además, que ampliar la disponibilidad de recursos no siempre resulta rentable: el coste de adquirir unidades adicionales puede superar el beneficio marginal que estas aportan, salvo que el modelo se reformule para aprovechar dicha ampliación mediante una nueva variable de decisión. Por último, el estudio de sensibilidad confirmó que modificar el coeficiente objetivo de una variable no básica en su valor óptimo (nula) no altera la solución del problema.
+
+\end{document}

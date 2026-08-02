@@ -1,0 +1,198 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Encoding & language ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage[spanish,es-noquoting,es-nodecimaldot]{babel}
+
+% --- Layout ---
+\usepackage[margin=2.5cm,headheight=28pt]{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{parskip}
+
+% --- Math, colors, graphics ---
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=ucmblue,urlcolor=ucmblue,citecolor=ucmblue]{hyperref}
+\usepackage{xurl}
+
+% --- Colors ---
+\definecolor{ucmblue}{HTML}{1B5FA8}
+\definecolor{boxbg}{HTML}{F7F9FC}
+
+% --- Header / footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ucmblue}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\color{ucmblue}\bfseries Javier Martín Fuentes}
+\fancyhead[R]{\color{ucmblue}\bfseries UCM -- GIDIA -- Optimización}
+\fancyfoot[C]{\thepage}
+
+% --- Section styling ---
+\titleformat{\section}{\color{ucmblue}\Large\bfseries}{\thesection}{0.7em}{}
+\titlespacing*{\section}{0pt}{18pt}{10pt}
+
+% --- Boxed system-of-equations helper ---
+\newcommand{\eqbox}[1]{%
+  \begin{center}
+  \fboxsep8pt\fboxrule0.6pt
+  \fcolorbox{black!40}{boxbg}{%
+    \begin{minipage}{0.9\linewidth}
+    \centering
+    #1
+    \end{minipage}%
+  }
+  \end{center}
+}
+
+\title{}
+\author{}
+\date{}
+
+\begin{document}
+
+% ============================================================
+% Cover page
+% ============================================================
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\large UNIVERSIDAD COMPLUTENSE DE MADRID\par}
+\vspace{0.2cm}
+{\large GIDIA\par}
+\vspace{0.1cm}
+{\large Asignatura: Optimización\par}
+\vspace{2.5cm}
+{\color{ucmblue}\rule{0.9\linewidth}{1pt}\par}
+\vspace{0.6cm}
+{\color{ucmblue}\Huge\bfseries El Método de Penalización Exterior en Programación No Lineal\par}
+\vspace{0.6cm}
+{\Large Entrega 4\par}
+\vspace{0.6cm}
+{\color{ucmblue}\rule{0.9\linewidth}{1pt}\par}
+\vfill
+{\large\bfseries Javier Martín Fuentes\par}
+\vspace{0.3cm}
+{\large Curso académico 2023--2024\par}
+\vspace{1.5cm}
+\end{titlepage}
+
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+Este trabajo estudia el \textbf{método de penalización exterior}, una técnica clásica para resolver problemas de programación no lineal con restricciones transformándolos en una sucesión de problemas de minimización sin restricciones. Se presenta su fundamentación teórica, su contexto histórico dentro de los métodos de optimización con restricciones, y se ilustra su aplicación mediante un ejemplo resuelto y un caso de estudio real de optimización agrícola tomado de la literatura.
+
+\clearpage
+\tableofcontents
+\clearpage
+
+% ============================================================
+\section{Introducción}
+
+Muchos problemas de optimización de interés práctico son de naturaleza no lineal y están sujetos a restricciones de igualdad y desigualdad, lo que impide aplicar directamente los métodos de optimización sin restricciones (descenso del gradiente, Newton, etc.). El \textbf{método de penalización exterior} resuelve esta dificultad transformando el problema restringido en una secuencia de problemas sin restricciones, penalizando en la propia función objetivo cualquier violación de las restricciones originales. Este trabajo presenta su fundamentación matemática, su contexto histórico, un ejemplo de aplicación resuelto paso a paso, y un caso de estudio real tomado de la literatura científica.
+
+\section{Fundamentación teórica}
+
+Supongamos que tenemos un problema de programación no lineal con restricciones, donde $f(x)$ es la función objetivo mientras que $h(x)$ y $g(x)$ son restricciones de igualdad y desigualdad, respectivamente.
+
+\eqbox{$
+P \left\{
+\begin{array}{rl}
+    \min & f(x) \\
+    \text{s.a.} & h(x) = 0 \\
+                & g(x) \leq 0
+\end{array}
+\right.
+$}
+
+Este método transforma el problema en una serie de problemas de minimización sin restricciones. Para ello, se añaden a la función objetivo \textbf{\textit{términos de penalización}} para cada violación de las restricciones (difieren según el tipo de restricción):
+
+\eqbox{$
+P' \left\{
+\begin{array}{rl}
+    \min & f(x) \;+\; \dfrac{1}{2}\rho \displaystyle\sum_{i=1}^{m} h_i^2(x) \;+\; \dfrac{1}{2}\rho \displaystyle\sum_{j=1}^{k} \alpha(g_j(x)) \\[10pt]
+    \text{s.a.} & h_i(x) = 0 \\
+                & g_j(x) \leq 0
+\end{array}
+\right.
+$}
+
+\begin{center}
+\begin{tabular}{@{}p{0.46\linewidth}p{0.46\linewidth}@{}}
+\centering \textit{Conserva derivabilidad:}\; $\alpha(g(x)) = \max(0, g_j(x))^2$
+&
+\centering \textit{Parámetro de penalización:}\; $\rho > 0$
+\end{tabular}
+\end{center}
+
+\bigskip
+Estos términos se anulan en puntos que pertenecen al recinto factible $S$ y se vuelven positivas y proporcionales a $\rho$ en el momento que una de las restricciones no se satisface. De este modo, los métodos de optimización sin restricciones parten de soluciones óptimas de $P'$ exteriores a $S$ que convergerán a las de $P$ a medida que el parámetro de penalización tiende a infinito. Sin embargo, una elección de $\rho$ excesivamente grande puede provocar errores de precisión numérica y una convergencia más paulatina del problema sin restricciones~\cite{gatech2023}.
+
+\section{Contexto histórico}
+
+Los métodos de penalización exterior surgen como respuesta a los inherentes desafíos de encontrar soluciones en los problemas de optimización significativamente restringidos, como se ha reconocido desde los trabajos pioneros de Garey y Johnson en 1979. A pesar de la naturaleza \textit{NP-hard} de estos problemas, la comunidad científica ha explorado distintas estrategias para enfrentarlos. En este sentido, destacan el trabajo de DeJong y Spears (1989) --reducción de problemas NP-completos al problema de satisfacción booleana-- o el de Michalewicz y Janikow (1991) --eliminación de igualdades y operadores genéticos--. Es entonces cuando emergen los métodos de penalización exterior como una alternativa más genérica tomada de la programación matemática~\cite{penalty1995}.
+
+\section{Aplicación a un ejemplo}
+
+Vamos a ilustrar este método con el siguiente problema:
+
+\eqbox{$
+P \left\{
+\begin{array}{rl}
+    \min & x_1^2 + x_2^2 \\
+    \text{s.a.} & x_1 - x_2 = 5 \\
+                & x_1 - 2 \leq 0
+\end{array}
+\right.
+$}
+
+\noindent\textit{Transformamos la función objetivo:}
+
+\eqbox{$\displaystyle
+F(x) = x_1^2 + x_2^2 + \frac{1}{2}\rho(x_1 - x_2 - 5)^2 + \frac{1}{2}\rho \max(0, x_1 - 2)^2
+$}
+
+\bigskip
+A continuación, debemos seleccionar un método de optimización sin restricciones adecuado (p.\,e. descenso del gradiente). Finalmente, se establece $\rho$ mediante un proceso iterativo que busca balance entre penalización, satisfacción de las restricciones y convergencia.
+
+\section{Caso de estudio}
+
+Un ejemplo de la aplicación de este método la podemos encontrar en un estudio publicado en 2024 y realizado en la regencia Simalungun, donde aproximadamente el 90\% de la población consume el arroz como alimento básico diario~\cite{wulandari2024}. En este, se ha buscado optimizar la producción promedio de arroz de tierras bajas y de campo. Para ello, se desarrolló un modelo no lineal basado en el método de mínimos cuadrados y para su resolución se empleó el método de penalización exterior:
+
+\eqbox{$
+P \left\{
+\begin{array}{rl}
+    \max & -0.0078 x_1^2 - 0.2370 x_2^2 + 1.4052\, x_1 + 6.2055\, x_2 - 0.0005 \\
+    \text{s.a.} & x_1 \leq 35250 \\
+                & x_2 \leq 49838 \\
+                & x_1, x_2 \geq 0
+\end{array}
+\right.
+$}
+
+La solución óptima es una producción de 203.1925 toneladas de arroz en total, con 90.077 hectáreas para arroz de tierras bajas ($x_1$) y 13.092 hectáreas para arroz de campo ($x_2$). El estudio sugiere que estos resultados pueden tomarse como punto de partida para mejorar la productividad agrícola en la región, beneficiando tanto a la comunidad como al gobierno.
+
+\section{Conclusiones}
+
+El método de penalización exterior ofrece una vía sencilla y general para abordar problemas de programación no lineal con restricciones, reduciéndolos a una secuencia de problemas sin restricciones resolubles con técnicas estándar como el descenso del gradiente. Su principal ventaja --la generalidad, al no exigir ninguna estructura particular sobre $f$, $h$ o $g$-- convive con una limitación práctica relevante: la elección del parámetro de penalización $\rho$ debe equilibrar cuidadosamente la velocidad de convergencia con la estabilidad numérica del problema transformado. El caso de estudio revisado confirma que, pese a estas limitaciones, el método sigue empleándose con éxito en problemas de optimización aplicada, como la planificación de la producción agrícola.
+
+\begin{thebibliography}{9}
+\addcontentsline{toc}{section}{Referencias}
+
+\bibitem{gatech2023}
+9. Active Set and Penalty/Barrier Methods: 9.2. PENALTY AND BARRIER METHODS. (2023). En \textit{Optimization III: Convex Analysis, Nonlinear Programming Theory, Nonlinear Programming Algorithms}. \url{https://www2.isye.gatech.edu/~nemirovs/OPTIIILN2023Spring.pdf}
+
+\bibitem{penalty1995}
+C. 5.2 Penalty functions. (1995). En \textit{Handbook of Evolutionary Computation}. \url{https://citeseerx.ist.psu.edu/document?repid=rep1&type=pdf&doi=00376c2bd9d5045078135b7ea58380e46c7b0c12}
+
+\bibitem{wulandari2024}
+Wulandari, W., \& Lubis, R. (2024). \textit{Optimization of Rice (Oryza sativa) Crop in Simalungun District using Quadratic Programming Wolfe Model and Exterior Penalty Function Method}. Prisma Sains: Jurnal Pengkajian Ilmu dan Pembelajaran Matematika dan IPA IKIP Mataram, 12(1), 232--249. doi: \url{https://doi.org/10.33394/j-ps.v12i1.10377}
+
+\end{thebibliography}
+
+\end{document}

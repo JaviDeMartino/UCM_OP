@@ -1,0 +1,367 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Encoding & language ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage[spanish,es-noquoting,es-nodecimaldot]{babel}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+
+% --- Layout ---
+\usepackage[margin=2.5cm,headheight=28pt]{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{parskip}
+
+% --- Math, colors, graphics, code, tables ---
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{pdfpages}
+\usepackage[colorlinks=true,linkcolor=ucmblue,urlcolor=ucmblue,citecolor=ucmblue]{hyperref}
+
+% --- Colors ---
+\definecolor{ucmblue}{HTML}{1B5FA8}
+\definecolor{codebg}{HTML}{F5F5F5}
+\definecolor{codekw}{HTML}{1B7A3D}
+\definecolor{codestr}{HTML}{A31515}
+\definecolor{codecom}{HTML}{7F7F7F}
+\definecolor{codenum}{HTML}{1B5FA8}
+
+% --- Header / footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ucmblue}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\color{ucmblue}\bfseries Javier Martín Fuentes}
+\fancyhead[R]{\color{ucmblue}\bfseries UCM -- GIDIA -- Optimización}
+\fancyfoot[C]{\thepage}
+
+% --- Section styling ---
+\titleformat{\section}{\color{ucmblue}\Large\bfseries}{\thesection}{0.7em}{}
+\titlespacing*{\section}{0pt}{18pt}{10pt}
+\titleformat{\subsection}{\color{ucmblue!80!black}\large\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\subsection}{0pt}{14pt}{8pt}
+\titleformat{\subsubsection}{\bfseries\itshape}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\subsubsection}{0pt}{10pt}{6pt}
+
+% --- Code listing style ---
+\lstdefinestyle{pystyle}{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{codekw}\bfseries,
+    commentstyle=\color{codecom}\itshape,
+    stringstyle=\color{codestr},
+    numberstyle=\color{codenum},
+    breaklines=true,
+    columns=fullflexible,
+    frame=single,
+    rulecolor=\color{black!15},
+    framesep=6pt,
+    xleftmargin=6pt,
+    xrightmargin=6pt,
+    language=Python,
+    showstringspaces=false,
+    tabsize=4,
+}
+\lstset{style=pystyle}
+\renewcommand{\lstlistingname}{Código}
+
+\title{}
+\author{}
+\date{}
+
+\begin{document}
+
+% ============================================================
+% Cover page
+% ============================================================
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\large UNIVERSIDAD COMPLUTENSE DE MADRID\par}
+\vspace{0.2cm}
+{\large GIDIA\par}
+\vspace{0.1cm}
+{\large Asignatura: Optimización\par}
+\vspace{2.5cm}
+{\color{ucmblue}\rule{0.9\linewidth}{1pt}\par}
+\vspace{0.6cm}
+{\color{ucmblue}\Huge\bfseries\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000 Programación Lineal Entera: Resolución Computacional y Formulación del Problema del Viajante\par}
+\vspace{0.6cm}
+{\Large Entrega 3\par}
+\vspace{0.6cm}
+{\color{ucmblue}\rule{0.9\linewidth}{1pt}\par}
+\vfill
+{\large\bfseries Javier Martín Fuentes\par}
+\vspace{0.3cm}
+{\large Curso académico 2023--2024\par}
+\vspace{1.5cm}
+\end{titlepage}
+
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+En este trabajo se resuelven cuatro problemas de programación lineal entera empleando el solver de ramificación y acotación (\emph{branch and bound}) de \texttt{PuLP}, y se desarrolla, desde cero, una formulación de programación lineal entera del \textbf{problema del viajante} (\emph{Traveling Salesman Problem}, TSP): variables de decisión, función objetivo y las restricciones de asignación, conectividad y dominio necesarias para garantizar un único recorrido cerrado.
+
+\clearpage
+\tableofcontents
+\clearpage
+
+% ============================================================
+\section{Introducción}
+
+La programación lineal entera (PLE) extiende la programación lineal exigiendo que algunas o todas las variables de decisión tomen valores enteros. Esta restricción adicional resulta imprescindible para modelar decisiones indivisibles --unidades de producto, asignaciones binarias, número de vehículos, etc.-- pero convierte la resolución del problema en un desafío computacionalmente más exigente, ya que la región factible deja de ser un poliedro continuo y el óptimo debe buscarse sobre los puntos enteros contenidos en él.
+
+En este trabajo se resuelven cuatro problemas de PLE mediante el algoritmo de ramificación y acotación implementado en \texttt{PuLP}, y se aborda además la formulación completa, como problema de PLE, del clásico \textbf{problema del viajante}: dado un conjunto de ciudades y los costes de desplazamiento entre cada par de ellas, se busca el recorrido de coste mínimo que visita cada ciudad exactamente una vez y regresa al origen.
+
+El código detallado, con la interpretación paso a paso de cada problema, se encuentra en el \emph{notebook} adjunto (\texttt{notebooks/entrega-3-programacion-lineal-entera.ipynb}); en esta memoria se recoge el planteamiento general, los resultados obtenidos y la formulación del problema del viajante.
+
+\section{Metodología}
+
+El procedimiento seguido para los problemas de PLE es análogo al empleado en programación lineal continua, con la salvedad de que las variables de decisión se declaran de tipo entero (\texttt{cat="Integer"}), lo que activa en \texttt{PuLP} el uso del algoritmo de ramificación y acotación sobre el solver \texttt{CBC} (Código~\ref{lst:codigo-general}).
+
+\begin{lstlisting}[caption={Estructura general del código empleado para cada problema entero.}, label={lst:codigo-general}]
+from pulp import *
+
+P = LpProblem("PROBLEMA_N", LpMinimize) # LpMaximize en el caso de maximizar
+
+# --- Variables ---
+
+x1 = LpVariable("x1", lowBound = 0, cat="Integer")
+#...
+xn = LpVariable("xn", lowBound = 0, cat="Integer")
+
+# --- Funcion objetivo ---
+
+P += # funcion objetivo aqui
+
+# --- Restricciones ---
+
+P += # Tantas restricciones como haga falta
+
+# Comprobamos que el problema se haya definido correctamente
+print(P)
+
+# --- RESOLUCION PROBLEMA ---
+
+status = P.solve()
+
+# Mapeo de los estados de solucion
+statusMap = {
+    1: "OPTIMA",
+    0: "NO RESUELTO",
+    -1: "INFACTIBLE",
+    -2: "NO ACOTADA",
+    -3: "INDEFINIDO"
+}
+
+# Mostramos el tipo de solucion
+print(f"Tipo de solucion: {statusMap[status]}\n")
+
+# Mostramos los valores de las variables de decision si la solucion es optima
+if status == 1:
+
+    print("Valor de las variables de decision:\n")
+
+    for var in P.variables():
+        print(f"{var.name} = {var.varValue}")
+
+    print("\nValor de la funcion objetivo:\n")
+    print(f"z = {value(P.objective)}")
+\end{lstlisting}
+
+\section{Resultados}
+
+Se resuelven a continuación cuatro problemas de programación lineal entera aplicando los algoritmos descritos en la Sección~2.
+
+\subsection{Apartado a}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 0 \\
+$x_2$ & 7 \\
+$x_3$ & 8 \\
+\midrule
+$z$ & 37.0 \\
+\bottomrule
+\end{tabular}
+\caption{Solución óptima del apartado a.}
+\label{tab:e3a}
+\end{table}
+
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:e3a}).
+
+\subsection{Apartado b}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 1 \\
+$x_2$ & 1 \\
+$x_3$ & 0 \\
+$x_4$ & 1 \\
+\midrule
+$z$ & 2.0 \\
+\bottomrule
+\end{tabular}
+\caption{Solución óptima del apartado b.}
+\label{tab:e3b}
+\end{table}
+
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:e3b}).
+
+\subsection{Apartado c}
+
+\noindent
+\begin{minipage}[c]{0.42\textwidth}
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 1 \\
+$x_2$ & 2 \\
+\midrule
+$z$ & 5 \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Solución óptima del apartado c.}
+\label{tab:e3c}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.54\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/captura-solucion-grafica.png}
+\captionof{figure}{Región factible del apartado c.}
+\label{fig:e3c}
+\end{minipage}
+
+\bigskip
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:e3c}, Figura~\ref{fig:e3c}).
+
+\subsection{Apartado d}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Variable & Valor \\
+\midrule
+$x_1$ & 2 \\
+$x_2$ & 0 \\
+$x_3$ & 6 \\
+$x_4$ & 0 \\
+$x_5$ & 1 \\
+\midrule
+$z$ & $-9.0$ \\
+\bottomrule
+\end{tabular}
+\caption{Solución óptima del apartado d.}
+\label{tab:e3d}
+\end{table}
+
+El tipo de solución obtenido es \textbf{óptima} (Tabla~\ref{tab:e3d}).
+
+\section{Formulación entera del problema del viajante}
+
+El segundo ejercicio de esta entrega consiste en formular, como problema de programación lineal entera, el clásico \textbf{problema del viajante} (\emph{Traveling Salesman Problem}). El planteamiento se desarrolló originalmente a mano, siguiendo el enfoque presentado en las diapositivas de programación lineal entera de la asignatura; se transcribe a continuación de forma completa, y se adjunta como anexo, al final de este documento, el desarrollo manuscrito original.
+
+\subsection{Conjunto de índices y parámetros}
+
+Sea $N = \{1, \dots, n\}$ el conjunto de ciudades a visitar, y sea $c_{ij}$ el coste de desplazamiento entre las ciudades $i$ y $j$, para $i, j \in N$.
+
+\subsection{Variables de decisión}
+
+Se define la siguiente variable de decisión binaria, indexada por un tercer índice $k$ que representa el tramo (posición en el recorrido) en el que se produce el desplazamiento:
+\[
+x_{ijk} =
+\begin{cases}
+    1 & \text{si se viaja de la ciudad } i \text{ a la ciudad } j \text{ en el tramo } k \\
+    0 & \text{en caso contrario}
+\end{cases}
+\qquad \forall i, j, k \in N
+\]
+
+\subsection{Función objetivo}
+
+Se busca minimizar el coste total del recorrido:
+\[
+\min \; \sum_{i=1}^{n} \sum_{j=1}^{n} \sum_{k=1}^{n} x_{ijk} \cdot c_{ij}
+\]
+
+\subsection{Restricciones}
+
+\begin{itemize}
+    \item Se debe llegar exactamente una vez a cada ciudad $j$:
+    \[
+    \sum_{i=1}^{n} \sum_{k=1}^{n} x_{ijk} = 1, \qquad \forall j \in N
+    \]
+    \item Se debe salir exactamente una vez de cada ciudad $i$:
+    \[
+    \sum_{j=1}^{n} \sum_{k=1}^{n} x_{ijk} = 1, \qquad \forall i \in N
+    \]
+    \item Cada tramo $k$ conecta exactamente dos ciudades:
+    \[
+    \sum_{i=1}^{n} \sum_{j=1}^{n} x_{ijk} = 1, \qquad \forall k \in N
+    \]
+\end{itemize}
+
+\subsection{Conectividad de tramos}
+
+Las restricciones anteriores garantizan que cada ciudad tiene una única entrada y una única salida, pero no obligan a que el recorrido sea un único ciclo conectado. Para ello se exige que cada tramo comience en la ciudad donde terminó el tramo anterior:
+\[
+\sum_{\substack{i=1 \\ i \neq j}}^{n} x_{ijk} = \sum_{\substack{i=1 \\ i \neq j}}^{n} x_{ji(k+1)}, \qquad \forall j, k \in N
+\]
+
+\subsection{Dominio de las variables}
+
+Se añade la restricción de integralidad que preserva la naturaleza binaria de las variables de decisión:
+\[
+x_{ijk} \in \{0, 1\}, \qquad \forall i, j, k \in N
+\]
+
+\subsection{Origen del camino}
+
+Dado que el recorrido del viajante es un ciclo, el resultado es independiente de la ciudad desde la que se inicie; sin embargo, el modelo tal y como se ha planteado no fija el origen del camino. Para completarlo, se introduce una variable binaria auxiliar,
+\[
+\sigma_i =
+\begin{cases}
+    1 & \text{si la ciudad } i \text{ es el origen del camino} \\
+    0 & \text{en caso contrario}
+\end{cases}
+\qquad (i \in N),
+\]
+junto con dos restricciones adicionales que fuerzan un origen único y coherente con el primer tramo del recorrido:
+\[
+\sum_{i=1}^{n} \sigma_i = 1
+\qquad \text{(origen del camino único)},
+\]
+\[
+\sigma_i - x_{ij1} = 0, \qquad \forall i \neq j \in N
+\qquad \text{(el primer tramo comienza en la ciudad seleccionada)}.
+\]
+
+\section{Conclusiones}
+
+Los cuatro problemas de programación lineal entera se resolvieron hasta la optimalidad mediante el algoritmo de ramificación y acotación de \texttt{PuLP}, que automatiza la búsqueda sobre soluciones enteras sin necesidad de explorar manualmente el árbol de ramificación. La formulación del problema del viajante ilustra, por su parte, la dificultad adicional que introduce la programación lineal entera a la hora de modelar problemas combinatorios: además de las restricciones de asignación (una entrada y una salida por ciudad), es necesario incorporar restricciones específicas de conectividad y de origen para garantizar que la solución represente un único recorrido cerrado y no una colección de subciclos desconectados.
+
+\clearpage
+\appendix
+\section{Anexo: desarrollo manuscrito original}
+
+Se reproduce a continuación, como anexo, el desarrollo manuscrito original de la formulación del problema del viajante presentada en la Sección~4.
+
+\includepdf[pages=-,pagecommand={\thispagestyle{fancy}}]{entrega-3-anexo-manuscrito.pdf}
+
+\end{document}
