@@ -32,8 +32,6 @@ Each deliverable pairs a Jupyter notebook (the actual PuLP code and its results)
 3. **Entrega 3** — Integer LP problems solved with PuLP, plus a from-scratch integer programming formulation of the Traveling Salesman Problem (the original hand-derived version is kept as a scanned appendix).
 4. **Entrega 4** — A theoretical report on the exterior penalty method: its mathematical foundation, historical context, a worked example, and a real-world case study (rice production optimization).
 
-The original written reports (Entregas 2, 3 and 4) were informal Word documents. As part of this reorganization they were **rewritten as proper academic reports in LaTeX and typeset with [Tectonic](https://tectonic-typesetting.github.io/)**: each now has a cover page, an abstract, a table of contents, numbered sections with cross-referenced tables/figures, and (for Entrega 4) a real numbered bibliography with clickable citations. The content, formulas, numbers, and figures are the same as the originals — only the presentation was elevated. The underlying PuLP code, notebooks, and numerical results are untouched.
-
 ## Features
 
 - LP problems solved with the **Simplex** and **Two-Phase** methods (Entrega 2).
